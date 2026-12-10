@@ -1,0 +1,13 @@
+import {notFound} from "next/navigation";import {supabaseAdmin} from "@/lib/supabase";
+export const dynamic="force-dynamic";
+export default async function Gallery({params}:{params:Promise<{token:string}>}){
+ const {token}=await params;let s:any=null;try{const {data}=await supabaseAdmin().from("booth_sessions").select("*").eq("gallery_token",token).single();s=data}catch{}
+ if(!s)notFound();if(!s.expires_at||new Date(s.expires_at).getTime()<=Date.now())return <main className="shell"><section className="section gallery-head"><div className="eyebrow">Private gallery</div><h1>This gallery has expired</h1><p className="muted">This photobooth session is no longer available. Files are automatically deleted after the four-hour retention period.</p></section></main>;
+ const db=supabaseAdmin();const {data:photo}=await db.storage.from("booth-private").createSignedUrl(s.static_path,600);const {data:video}=await db.storage.from("booth-private").createSignedUrl(s.live_path,600);
+ const {data:individual}=await db.storage.from("booth-private").createSignedUrls(s.photo_paths||[],600);
+ return <main className="shell"><section className="gallery-head"><div className="eyebrow">Your private photobooth gallery</div><h1>Moments worth keeping.</h1><p className="muted">Your downloads are available until {new Date(s.expires_at).toLocaleString()}.</p></section>
+ <div className="gallery-files"><article className="file-card"><h3>Standard Photostrip</h3><p className="muted">High-resolution static keepsake</p>{photo?.signedUrl&&<img src={photo.signedUrl} style={{width:"100%",maxHeight:600,objectFit:"contain",borderRadius:12}}/>}<a className="primary" style={{marginTop:14}} href={photo?.signedUrl} download="photostrip.png">DOWNLOAD PHOTO</a></article>
+ <article className="file-card"><h3>Live Photo</h3><p className="muted">Original recorded camera motion</p>{video?.signedUrl&&<video src={video.signedUrl} controls playsInline/>}<a className="primary" style={{marginTop:14}} href={video?.signedUrl} download="live-pose.webm">DOWNLOAD LIVE VIDEO</a></article></div>
+ <section className="section"><h2>Individual photos</h2><div className="photo-grid">{(individual||[]).map((f:any,i:number)=><div className="photo-thumb" key={i}>{f.signedUrl&&<img src={f.signedUrl} alt={`Photo ${i+1}`}/>}<span>Photo {i+1}</span></div>)}</div></section>
+ <div className="notice" style={{marginTop:20}}>Privacy notice: these files expire four hours after the session is completed. Save your copies before the expiration time. Signed download links are short-lived and must be refreshed by reopening this gallery.</div></main>;
+}

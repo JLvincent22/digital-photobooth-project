@@ -1,0 +1,3 @@
+import {NextResponse} from "next/server";import {supabaseAdmin} from "@/lib/supabase";
+function authorized(req:Request){return req.headers.get("authorization")==`Bearer ${process.env.ADMIN_PASSWORD}`&&!!process.env.ADMIN_PASSWORD}
+export async function GET(req:Request){if(!authorized(req))return NextResponse.json({error:"Unauthorized"},{status:401});const {data,error}=await supabaseAdmin().from("booth_sessions").select("id,status,template,created_at,completed_at,expires_at").order("created_at",{ascending:false}).limit(100);if(error)return NextResponse.json({error:error.message},{status:500});return NextResponse.json({sessions:data||[]})}
